@@ -1,0 +1,16 @@
+{
+  "title": "İstanbul Lo-fi",
+  "place": "none",
+  "palette": [
+    {
+      "title": "Lo-fi sahne şeridini aç veya kapat",
+      "command": "istanbul-lofi.visual",
+      "words": "scene stage strip şerit arka plan"
+    },
+    {
+      "title": "Lo-fi yağmur sesini aç veya kapat",
+      "command": "istanbul-lofi.rain",
+      "words": "rain ambience yağmur ses"
+    }
+  ]
+}
