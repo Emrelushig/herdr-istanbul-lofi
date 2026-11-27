@@ -52,7 +52,6 @@ const VALID_ZAMAN = new Set(ZAMAN_OPTIONS.map(([k]) => k));
 const VALID_HAVA = new Set(HAVA_OPTIONS.map(([k]) => k));
 
 const SCENE_KEEP_PREV_MS = 2500;
-const POSES = ["calisma", "calisma-cay", "bekliyor", "bitti", "pencere", "mola-cay", "mola-uyku"];
 
 const STATES = {
   blocked: { priority: 4, label: "Yanıt bekliyor", pose: "bekliyor" },
