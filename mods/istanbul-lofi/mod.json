@@ -8,9 +8,44 @@
       "words": "scene stage strip şerit arka plan"
     },
     {
-      "title": "Lo-fi yağmur sesini aç veya kapat",
-      "command": "istanbul-lofi.rain",
-      "words": "rain ambience yağmur ses"
+      "title": "Lo-fi: Oto (saate göre)",
+      "command": "istanbul-lofi.oto",
+      "words": "lofi zaman auto otomatik saat"
+    },
+    {
+      "title": "Lo-fi: Gece",
+      "command": "istanbul-lofi.gece",
+      "words": "lofi zaman gece night"
+    },
+    {
+      "title": "Lo-fi: Akşam",
+      "command": "istanbul-lofi.aksam",
+      "words": "lofi zaman akşam gunbatimi sunset evening"
+    },
+    {
+      "title": "Lo-fi: Sabah",
+      "command": "istanbul-lofi.sabah",
+      "words": "lofi zaman sabah morning"
+    },
+    {
+      "title": "Lo-fi: Öğlen",
+      "command": "istanbul-lofi.ogle",
+      "words": "lofi zaman öğle öğlen noon day"
+    },
+    {
+      "title": "Lo-fi: Yağmur",
+      "command": "istanbul-lofi.yagmur",
+      "words": "lofi hava yağmur rain"
+    },
+    {
+      "title": "Lo-fi: Kar",
+      "command": "istanbul-lofi.kar",
+      "words": "lofi hava kar snow"
+    },
+    {
+      "title": "Lo-fi: Normal",
+      "command": "istanbul-lofi.normal",
+      "words": "lofi hava normal açık clear"
     }
   ]
 }
