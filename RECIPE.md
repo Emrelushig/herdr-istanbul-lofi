@@ -43,13 +43,13 @@ Left to right, top to bottom (sizes at zoom 1):
 ## How it behaves
 
 - **Lead agent**: the most urgent agent wins (blocked > working > done > idle). Ties go to the agent closest to focus (same pane > tab > space). It works with any agent that reports status: Claude Code, Codex, anything.
-- **Poses** (`sahne/<zaman>-<hava>-<poz>.jpg`):
+- **Poses** (`sahneler/<zaman>-<hava>-<poz>.jpg`):
   - **working** → `calisma`. A second hand position (`eller/<zaman>-<hava>.png`, placed by `eller/kutular.json`) blinks on a stepped opacity `.loop`, so her hands move between keys. Every 35–70s she switches to `calisma-cay` (a sip of tea) for about 5s.
   - **blocked** → `bekliyor`, a raised hand.
   - **done** → `bitti`, a stretch, for 8s.
   - **idle** → `pencere` (standing at the window). This alternates with `mola-cay` (tea break, cat awake on the desk) every 2 minutes.
   - **idle for 10 minutes** → `mola-uyku`, asleep on her arms.
-- **Cross-fades**: pose, time and weather changes cross-fade (`transition("opacity", 450ms)`). Only the current scene image is mounted, plus the previous one for 2.5s while the fade runs, so the seven full-size poses aren't all held at once.
+- **Cross-fades**: pose, time and weather changes cross-fade (`transition("opacity", 450ms)`). All seven poses of the current scene stay mounted (one opaque) so a pose change never waits for an image to load; when the time or weather changes, the previous scene stays underneath for a few seconds while the new images load.
 - **Oto time** follows the local clock: 06–11 sabah, 11–17 öğle, 17–20 akşam, 20–06 gece. It is checked once a minute.
 - **Cat**: it shows only in the working poses. A slow data timer moves it between random spots on the sill (x 380–2296 in image space, feet at y 452). It sits for a few seconds, then walks with `transition("left")`, playing an 8-frame animated WebP that faces its direction. The timer only notifies when the cat's state changes, and idles while the window or strip is hidden.
 - **Ambient layers** (`.loop` only, each clipped to its window pane):
@@ -70,7 +70,7 @@ Left to right, top to bottom (sizes at zoom 1):
   - The `status` row holds `workspace-status` and `lofi-controls` (`{mod: "istanbul-lofi"}`).
 - **`mods/istanbul-lofi/`**: `main.js` is one mod with two roles chosen by `props().view`: `"stage"` is the scene, no props is the status-bar controls. The two copies share the time and weather through `shared("istanbul-lofi.zaman" / ".hava")`, also kept in `localStorage`.
 - **Art**:
-  - `sahne/`: 84 JPEGs, 2872×600, pixel-aligned. That's 4 times × 3 weathers × 7 poses.
+  - `sahneler/`: 84 JPEGs, 2872×600, pixel-aligned. That's 4 times × 3 weathers × 7 poses.
   - `eller/`: transparent hand crops plus `kutular.json` (their boxes in image space).
   - `kedi/`: `yuru-sag/sol.webp` (animated walk) and `otur-sag/sol.png` (sitting).
   - `marti.svg`, `moon.svg`.
@@ -91,7 +91,7 @@ Left to right, top to bottom (sizes at zoom 1):
   - the lamp;
   - the tea glass;
   - the sill at y 452.
-- **The first load of a scene can be blank.** The first time a scene is shown, its image takes a moment to load, and the strip can be briefly empty.
+- **Images leave memory when unmounted.** Herdr drops an image once it leaves the element tree and reloading a 2872×600 JPEG takes a moment, which is why all poses of the shown scene stay mounted.
 - **Renaming the mod folder**: update `ASSETS` in `main.js` and the palette commands in `mod.json`.
 - **Strip height**: the strip remembers a dragged height in Herdr's layout state.
 

@@ -51,7 +51,8 @@ const HAVA_OPTIONS = [
 const VALID_ZAMAN = new Set(ZAMAN_OPTIONS.map(([k]) => k));
 const VALID_HAVA = new Set(HAVA_OPTIONS.map(([k]) => k));
 
-const SCENE_KEEP_PREV_MS = 2500;
+const SCENE_BACKDROP_MS = 8000;
+const POSES = ["calisma", "calisma-cay", "bekliyor", "bitti", "pencere", "mola-cay", "mola-uyku"];
 
 const STATES = {
   blocked: { priority: 4, label: "Yanıt bekliyor", pose: "bekliyor" },
@@ -153,20 +154,13 @@ const CAY_PANES = buildWindowPanes(RAW_PANES, { cay: true });
 const PENCERE_PANES = buildWindowPanes(RAW_PANES, { pencere: true });
 
 // Rightmost upper-sky pane for seagulls so they glide smoothly above the girl and lamp.
-const SKY_RIGHT = (() => {
+function skyRightPane(bottom) {
   const [rx1, ry1, rx2] = RAW_PANES[RAW_PANES.length - 1];
-  return { id: "sky-r", x: rx1 + 2, y: ry1 + 2, w: rx2 - rx1 - 4, h: 228 - (ry1 + 2) };
-})();
-
-const SKY_RIGHT_BITTI = (() => {
-  const [rx1, ry1, rx2] = RAW_PANES[RAW_PANES.length - 1];
-  return { id: "sky-r", x: rx1 + 2, y: ry1 + 2, w: rx2 - rx1 - 4, h: 128 - (ry1 + 2) };
-})();
-
-const SKY_RIGHT_PENCERE = (() => {
-  const [rx1, ry1, rx2] = RAW_PANES[RAW_PANES.length - 1];
-  return { id: "sky-r", x: rx1 + 2, y: ry1 + 2, w: rx2 - rx1 - 4, h: 136 - (ry1 + 2) };
-})();
+  return { id: "sky-r", x: rx1 + 2, y: ry1 + 2, w: rx2 - rx1 - 4, h: bottom - (ry1 + 2) };
+}
+const SKY_RIGHT = skyRightPane(228);
+const SKY_RIGHT_BITTI = skyRightPane(128);
+const SKY_RIGHT_PENCERE = skyRightPane(136);
 
 const TEA_DESK = { x: 1305 + OLD_X, y: 420, w: 35, h: 50 };
 const TEA_CAY = { x: 1146 + OLD_X, y: 292, w: 32, h: 50 };
@@ -549,10 +543,9 @@ export default class LofiScene extends View {
     this.lastClockCheck = Date.now();
     this.catSceneActive = false;
     this.cat = this.newCat(Date.now());
-    this.shownKey = null;
-    this.prevKey = null;
-    this.fadeIn = false;
-    this.fadeToken = 0;
+    this.sceneBase = null;
+    this.backdrop = null;
+    this.backdropUntil = 0;
 
     // Seed shared zaman/hava once from localStorage if absent or invalid.
     if (!checking()) {
@@ -569,7 +562,6 @@ export default class LofiScene extends View {
     }
 
     if (checking()) return;
-    this.timer = cx.timer;
     cx.timer.every(400, timer => this.tick(timer));
     if (this.isStage) {
       cx.timer.every(150, timer => this.tickCat(timer));
@@ -587,12 +579,11 @@ export default class LofiScene extends View {
         }
       });
     }
-    cx.spawn(async task => {
+    // Only the always-shown status-bar copy owns mod commands
+    // so commands never execute twice when both stage and controls are visible.
+    if (!this.isStage) cx.spawn(async task => {
       for (;;) {
         const command = await nextCommand();
-        // Only the always-shown status-bar copy owns mod commands
-        // so commands never execute twice when both stage and controls are visible.
-        if (this.isStage) continue;
         if (command === "visual") {
           run("layout.toggle", { id: "lofi-stage" });
         } else if (VALID_ZAMAN.has(command)) {
@@ -647,12 +638,14 @@ export default class LofiScene extends View {
   }
 
   tickCat(cx) {
-    if (!this.isStage || !this.catSceneActive || !herdrWindow()?.visible) return;
-    const stageNode = find(layout(), "lofi-stage");
-    if (stageNode?.hidden) return;
-
+    // Cheap checks first: the cat sits or walks for 0.3-7s between state changes,
+    // so most ticks end here without asking Herdr for the window or the layout tree.
+    if (!this.catSceneActive) return;
     const now = Date.now();
     if (now < this.cat.until) return;
+    if (!herdrWindow()?.visible) return;
+    const stageNode = find(layout(), "lofi-stage");
+    if (stageNode?.hidden) return;
     const { min, max } = CAT_RANGE;
 
     if (this.cat.mode === "sit") {
@@ -706,6 +699,10 @@ export default class LofiScene extends View {
   tick(cx) {
     const now = Date.now();
     let shouldNotify = now >= this.deadline;
+    if (this.backdrop && now >= this.backdropUntil) {
+      this.backdrop = null;
+      shouldNotify = true;
+    }
 
     if (now - this.lastClockCheck >= CLOCK_CHECK_MS) {
       this.lastClockCheck = now;
@@ -800,10 +797,14 @@ export default class LofiScene extends View {
     return { state, agent, pose, label };
   }
 
-  renderWindowPanes(zaman, hava, pose, s, left, top, state) {
+  renderWindowPanes(zaman, hava, pose, s, left, top, state, W, H) {
     const tempo = tempoMultiplier(state);
     const isSleepy = state === "sleepy";
     const panes = panesForPose(pose);
+    // Panes that fall outside the strip (the panorama is right-anchored, so on most
+    // screens the left part is cropped) get no particles and no container at all.
+    const onScreen = b => b.x + b.w > 0 && b.x < W && b.y + b.h > 0 && b.y < H;
+    const visible = new Set(panes.filter(p => onScreen(paneBounds(p, s, left, top))).map(p => p.id));
     const totalPaneW = panes.reduce((sum, p) => sum + p.w, 0);
     const waterPanes = panes.filter(p => p.y + p.h > 380);
     const totalWaterW = waterPanes.reduce((sum, p) => sum + p.w, 0);
@@ -820,6 +821,7 @@ export default class LofiScene extends View {
       for (let i = 0; i < WATER_REFLECTIONS.length; i++) {
         const ref = WATER_REFLECTIONS[i];
         const { pane, localX } = mapRxToPane(waterPanes, totalWaterW, ref.rx);
+        if (!visible.has(pane.id)) continue;
         const imgY = clamp(ref.y, Math.max(376, pane.y + 4), pane.y + pane.h - 4);
         const rx = Math.round(localX * s);
         const ry = Math.round((imgY - pane.y) * s);
@@ -855,6 +857,7 @@ export default class LofiScene extends View {
       for (let i = 0; i < SUN_GLINTS.length; i++) {
         const g = SUN_GLINTS[i];
         const { pane, localX } = mapRxToPane(waterPanes, totalWaterW, g.rx);
+        if (!visible.has(pane.id)) continue;
         const imgY = clamp(g.y, Math.max(376, pane.y + 4), pane.y + pane.h - 4);
         const sizeScale = showDayGlints ? 0.85 : 1.0;
         const sz = Math.max(2, Math.round(g.size * sizeScale * s));
@@ -885,6 +888,7 @@ export default class LofiScene extends View {
       for (let i = 0; i < RAIN_STREAKS.length; i++) {
         const drop = RAIN_STREAKS[i];
         const { pane, localX } = mapRxToPane(panes, totalPaneW, drop.rx);
+        if (!visible.has(pane.id)) continue;
         const scaleY = pane.h / 400;
         const startImgY = drop.y0 * scaleY;
         const endImgY = pane.h + 12;
@@ -907,13 +911,14 @@ export default class LofiScene extends View {
             .rounded_full()
             .bg(drop.color)
             .loop("top", { from: fromY, to: toY, period, easing: "linear" })
-            .loop("left", { from: px, to: px + dx, period, easing: "linear" }),
+            .when(drop.w > 1, el => el.loop("left", { from: px, to: px + dx, period, easing: "linear" })),
         );
       }
 
       for (let i = 0; i < GLASS_DROPS.length; i++) {
         const drop = GLASS_DROPS[i];
         const { pane, localX } = mapRxToPane(panes, totalPaneW, drop.rx);
+        if (!visible.has(pane.id)) continue;
         const scaleY = pane.h / 400;
         const px = Math.round(localX * s);
         const sz = Math.max(2, Math.round(drop.size * s * 1.15));
@@ -956,6 +961,7 @@ export default class LofiScene extends View {
       for (let i = 0; i < SNOW_FLAKES.length; i++) {
         const flake = SNOW_FLAKES[i];
         const { pane, localX } = mapRxToPane(panes, totalPaneW, flake.rx);
+        if (!visible.has(pane.id)) continue;
         const scaleY = pane.h / 400;
         const startImgY = flake.y0 * scaleY;
         const endImgY = pane.h + 8;
@@ -978,7 +984,9 @@ export default class LofiScene extends View {
             .rounded_full()
             .bg(flake.color)
             .loop("top", { from: fromY, to: toY, period, easing: "linear" })
-            .loop("left", { from: baseLeft - drift, to: baseLeft + drift, period: dPeriod, easing: "ease-in-out" }),
+            .when(flake.size > 1.5, el =>
+              el.loop("left", { from: baseLeft - drift, to: baseLeft + drift, period: dPeriod, easing: "ease-in-out" }),
+            ),
         );
       }
 
@@ -987,7 +995,7 @@ export default class LofiScene extends View {
         const firstPane = panes[0];
         const lastPane = panes[panes.length - 1];
         const lastBounds = paneBounds(lastPane, s, left, top);
-        byPane.get(firstPane.id).push(
+        if (visible.has(firstPane.id)) byPane.get(firstPane.id).push(
           div()
             .id("frost-tl")
             .absolute()
@@ -999,7 +1007,7 @@ export default class LofiScene extends View {
             .bg("#dceaff18")
             .loop("opacity", { from: 0.25, to: 0.65, period: Math.round(6200 * tempo), easing: "ease-in-out" }),
         );
-        byPane.get(lastPane.id).push(
+        if (visible.has(lastPane.id)) byPane.get(lastPane.id).push(
           div()
             .id("frost-tr")
             .absolute()
@@ -1014,8 +1022,8 @@ export default class LofiScene extends View {
       }
     }
 
-    const pushGulls = (target, sky) => {
-      for (let i = 0; i < SEAGULLS.length; i++) {
+    const pushGulls = (target, sky, count = SEAGULLS.length) => {
+      for (let i = 0; i < count; i++) {
         const gull = SEAGULLS[i];
         const gw = Math.max(12, Math.round(gull.w * s));
         const gh = Math.max(5, Math.round((gull.w * (16 / 40)) * s));
@@ -1050,7 +1058,7 @@ export default class LofiScene extends View {
 
     if (showGulls) {
       for (const pane of panes) {
-        if (!pane.id.startsWith("r")) pushGulls(byPane.get(pane.id), pane);
+        if (!pane.id.startsWith("r") && visible.has(pane.id)) pushGulls(byPane.get(pane.id), pane, 3);
       }
     }
 
@@ -1072,8 +1080,8 @@ export default class LofiScene extends View {
       );
     }
 
-    if (showGulls) {
-      const skyRight = pose === "bitti" ? SKY_RIGHT_BITTI : pose === "pencere" ? SKY_RIGHT_PENCERE : SKY_RIGHT;
+    const skyRight = pose === "bitti" ? SKY_RIGHT_BITTI : pose === "pencere" ? SKY_RIGHT_PENCERE : SKY_RIGHT;
+    if (showGulls && onScreen(paneBounds(skyRight, s, left, top))) {
       const rightItems = [];
       pushGulls(rightItems, skyRight);
       const b = paneBounds(skyRight, s, left, top);
@@ -1093,13 +1101,14 @@ export default class LofiScene extends View {
     return containers;
   }
 
-  renderCityLights(zaman, pose, s, left, top, state) {
+  renderCityLights(zaman, pose, s, left, top, state, W = Infinity) {
     if (zaman !== "gece" && zaman !== "aksam") return [];
     const tempo = tempoMultiplier(state);
     const isSleepy = state === "sleepy";
     const isAksam = zaman === "aksam";
     const list = (isSleepy ? PANO_CITY_LIGHTS.filter((_, i) => i % 2 === 0) : PANO_CITY_LIGHTS)
-      .filter(light => !(pose === "pencere" && light.x >= 2300 && light.x <= 2520 && light.y >= 136));
+      .filter(light => !(pose === "pencere" && light.x >= 2300 && light.x <= 2520 && light.y >= 136))
+      .filter(light => light.x * s + left > -8 && light.x * s + left < W + 8);
     const scale = isAksam ? 0.45 : 1.0;
     const maxOp = (isSleepy ? 0.34 : 0.85) * scale;
     const minOp = (isSleepy ? 0.06 : 0.18) * scale;
@@ -1280,34 +1289,30 @@ export default class LofiScene extends View {
     }
 
     const handsLayer = this.renderHands(pose, zaman, hava, imgLeft, imgTop, imgW, imgH);
-    const windowPaneLayers = this.renderWindowPanes(zaman, hava, pose, s, left, top, state);
+    const windowPaneLayers = this.renderWindowPanes(zaman, hava, pose, s, left, top, state, W, H);
     const catLayer = showCat ? this.renderCat(s, left, top) : null;
     const stageBg = STAGE_BG_BY_ZAMAN[zaman] ?? "#140d18";
 
-    // Draw only the current scene image (plus the previous one while the cross-fade runs)
-    // instead of keeping every pose's full-size image mounted.
-    const sceneKey = `${zaman}-${hava}-${pose}`;
-    if (sceneKey !== this.shownKey) {
-      const token = ++this.fadeToken;
-      this.prevKey = this.shownKey;
-      this.shownKey = sceneKey;
-      this.fadeIn = Boolean(this.prevKey);
-      if (this.timer) {
-        this.timer.after(40, c => {
-          if (token !== this.fadeToken) return;
-          this.fadeIn = false;
-          c.notify();
-        });
-        this.timer.after(SCENE_KEEP_PREV_MS, c => {
-          if (token !== this.fadeToken) return;
-          this.prevKey = null;
-          c.notify();
-        });
-      } else {
-        this.fadeIn = false;
-      }
+    // When the time or weather changes, the new scene's seven images load for a moment.
+    // Keep the previous scene's current image underneath until then so the strip never goes blank.
+    const base = `${zaman}-${hava}`;
+    if (this.sceneBase && base !== this.sceneBase) {
+      this.backdrop = `${this.sceneBase}-${this.lastPose ?? pose}`;
+      this.backdropUntil = Date.now() + SCENE_BACKDROP_MS;
     }
-    const sceneKeys = this.prevKey && this.prevKey !== sceneKey ? [this.prevKey, sceneKey] : [sceneKey];
+    this.sceneBase = base;
+    this.lastPose = pose;
+    const backdropLayer = this.backdrop
+      ? div()
+          .id("scene-backdrop")
+          .absolute()
+          .left(imgLeft)
+          .top(imgTop)
+          .w(imgW)
+          .h(imgH)
+          .child(image(`${ASSETS}sahneler/${this.backdrop}.jpg`).w(imgW).h(imgH))
+      : null;
+
 
     // Full-bleed cover panorama (right-anchored so the desk & character always stay visible)
     // with all animated layers positioned in the exact same (x*s + left, y*s + top) space.
@@ -1318,21 +1323,25 @@ export default class LofiScene extends View {
       .overflow_hidden()
       .bg(stageBg)
       .children(
-        sceneKeys.map(k =>
+        // (backdrop first, so the new scene draws over it as soon as it has loaded)
+        // All seven poses of the current scene stay mounted (only one is opaque): Herdr drops
+        // an image from memory once it leaves the tree, and reloading a 2872x600 JPEG on the next
+        // pose change (e.g. every tea sip) left the strip blank for seconds.
+        [backdropLayer].filter(Boolean).concat(POSES.map(key =>
           div()
-            .id("pose-" + k)
+            .id("pose-" + key)
             .absolute()
             .left(imgLeft)
             .top(imgTop)
             .w(imgW)
             .h(imgH)
-            .opacity(k === sceneKey && this.fadeIn ? 0 : 1)
+            .opacity(key === pose ? 1 : 0)
             .transition("opacity", { duration: 450, easing: "ease-in-out" })
-            .child(image(`${ASSETS}sahne/${k}.jpg`).w(imgW).h(imgH)),
-        ),
+            .child(image(`${ASSETS}sahneler/${zaman}-${hava}-${key}.jpg`).w(imgW).h(imgH)),
+        )),
       )
       .when(Boolean(handsLayer), el => el.child(handsLayer))
-      .children(this.renderCityLights(zaman, pose, s, left, top, state))
+      .children(this.renderCityLights(zaman, pose, s, left, top, state, W))
       .children(windowPaneLayers)
       .children(this.renderLamp(zaman, s, left, top, state))
       .children(this.renderSteam(pose, s, left, top, state))
@@ -1448,13 +1457,13 @@ export default class LofiScene extends View {
   }
 
   render() {
-    const t = theme();
     const zamanChoice = this.getZamanChoice();
     const zaman = zamanChoice === "oto" ? autoZaman() : zamanChoice;
     const hava = this.getHava();
     const { state, agent, pose, label } = this.currentScene(Date.now(), agents(), focused());
-    const statusColor = t[state === "sleepy" ? "idle" : state];
     if (this.isStage) return this.renderStage(state, pose, zaman, hava);
+    const t = theme();
+    const statusColor = t[state === "sleepy" ? "idle" : state];
     return this.renderControls(t, state, label, agent, statusColor, zamanChoice, hava);
   }
 }
