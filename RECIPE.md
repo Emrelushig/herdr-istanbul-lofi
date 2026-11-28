@@ -31,7 +31,7 @@ Left to right, top to bottom (sizes at zoom 1):
   - Windows window buttons on the right.
 
   The title bar is hidden (`"titlebar": "none"`).
-- **Scene strip** (`lofi-stage`, 340px, resizable 200–520): a pure scene with no cards, text or buttons. The 2872×600 panorama is scaled to cover the strip, anchored right so the girl is always visible. The scale keeps the band from Galata's tip to the desk (y 140–490) in view, so even a 200px strip shows both the tower and the desk, with no empty side.
+- **Scene strip** (`lofi-stage`, 310px, resizable 200–520): a pure scene with no cards, text or buttons. The 2872×600 panorama is scaled to cover the strip, anchored right so the girl is always visible. The scale keeps the band from Galata's tip to the desk (y 140–490) in view, so even a 200px strip shows both the tower and the desk, with no empty side.
 - **Terminals** (`main`, the active tab): panes as cards with a 30px `istanbul-lofi-pane` header (program icon, name, folder, status). The Files / Changes panel sits on the right (368px, hidden by default).
 - **Status bar** (28px):
   - the shipped `workspace-status`;
