@@ -95,7 +95,7 @@
               "id": "lofi-stage",
               "type": "block",
               "size": {
-                "px": 310
+                "px": 250
               },
               "min": 200,
               "max": 520,
