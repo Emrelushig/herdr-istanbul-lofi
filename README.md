@@ -2,9 +2,20 @@
 
 ![Illustrated İstanbul Lo-fi cover with Galata Tower, a tea glass, and a cat in a warmly lit workroom](readme-cover.webp)
 
-An animated Istanbul workroom above your terminals. Watch the room change with your coding agents, the time of day, and the weather.
+**Your agents change the room.** The character types while they work, raises a hand when they need you, and takes a break when things go quiet.
 
-[See it in Herdr](#in-herdr) · [Explore the scenes](#scene-gallery) · [Install](#install)
+[Install with your agent](#quick-install) · [Download ZIP](https://github.com/Emrelushig/herdr-istanbul-lofi/releases/latest) · [Herdr Gallery](https://herdr.dev/gallery/)
+
+![Nine-second scene preview showing the character typing, raising her hand, and looking out the window in snow](scene-demo.gif)
+
+## Quick install
+
+Paste this into your Herdr agent:
+
+```text
+Read ~/.config/herdr-app/AGENTS.md, then add this layout:
+https://github.com/Emrelushig/herdr-istanbul-lofi
+```
 
 ## In Herdr
 
@@ -28,9 +39,13 @@ The same room changes with the weather and your agents’ activity.
 
 **Clear dusk · An agent needs your input.** The character turns toward you and raises her hand. She stretches when work finishes.
 
-## Install
+## Manual install
 
-1. Copy `layouts/`, `mods/`, and `themes/` into `~/.config/herdr-app/`.
+1. Extract the release ZIP and copy `layouts/`, `mods/`, and `themes/` into `~/.config/herdr-app/`.
 2. Run `herdr-app do layout.switch --name istanbul-lofi`.
 
 [See how the layout and animations work](RECIPE.md).
+
+## Tell me how it went
+
+[Share setup feedback](https://github.com/Emrelushig/herdr-istanbul-lofi/issues/new?title=Istanbul%20Lo-fi%20setup%20feedback). Include your OS, Herdr version, and whether the layout switched successfully.
