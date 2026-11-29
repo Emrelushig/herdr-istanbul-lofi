@@ -23,6 +23,8 @@ https://github.com/Emrelushig/herdr-istanbul-lofi
 
 The panorama sits above your terminal. The time and weather controls are in the lower-right status bar. Use the **Lo-fi** button to show or hide the room. Choose **Oto** to follow your local clock.
 
+To use **Quota** alongside the scene, install [Herdr Quota](https://github.com/Emrelushig/herdr-quota) and copy the `quota` block from `layouts/quota.json` into `work-body.children` in your installed `layouts/istanbul-lofi.json`. The **Quota** button appears next to **Lo-fi** and toggles the panel.
+
 ## Scene gallery
 
 The same room changes with the weather and your agents’ activity.

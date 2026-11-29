@@ -130,6 +130,7 @@ export default class Tabs extends View {
       : 10;
     const panel = find(root, "panel"), body = find(root, "panel-body");
     const lofiStage = find(root, "lofi-stage");
+    const quota = find(root, "quota") ?? find(root, "kota");
     const enabled = shared("workspace.panels") ?? ["files", "changes"];
     this.syncPanel(space, panel, body, enabled);
     const panelButton = (id, label, icon) => {
@@ -142,13 +143,13 @@ export default class Tabs extends View {
           else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
         }).child(svg(icon).size(14)).child(label);
     };
-    const lofiButton = (stageNode) => {
-      const on = Boolean(stageNode && !stageNode.hidden);
-      return h_flex().id("panel-lofi").h(26).px(8).gap(5).flex_none().items_center().rounded(6)
+    const toggleButton = (id, node, label, icon) => {
+      const on = !node.hidden;
+      return h_flex().id(id).h(26).px(8).gap(5).flex_none().items_center().rounded(6)
         .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
-        .on_click(() => run("layout.toggle", { id: "lofi-stage" }))
-        .child(svg("mods/istanbul-lofi/moon.svg").size(14)).child("Lo-fi");
+        .on_click(() => run("layout.toggle", { id: node.id }))
+        .child(svg(icon).size(14)).child(label);
     };
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
@@ -157,7 +158,8 @@ export default class Tabs extends View {
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
-      .when(Boolean(lofiStage), el => el.child(lofiButton(lofiStage)))
+      .when(Boolean(lofiStage), el => el.child(toggleButton("panel-lofi", lofiStage, "Lo-fi", "mods/istanbul-lofi/moon.svg")))
+      .when(Boolean(quota), el => el.child(toggleButton("panel-quota", quota, "Quota", `mods/${quota.id}/quota.svg`)))
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/istanbul-lofi-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
